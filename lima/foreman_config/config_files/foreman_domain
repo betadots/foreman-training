@@ -1,0 +1,12 @@
+$ORIGIN betadots.training.
+$TTL 60
+@ IN SOA  @ foreman.betadots.training. (
+                                        1 ; serial
+                                        60  ; refresh
+                                        60  ; retry
+                                        60  ; expire
+                                        60 )  ; minimum
+        NS  foreman.betadots.training.
+
+foreman IN  A 10.100.10.101
+

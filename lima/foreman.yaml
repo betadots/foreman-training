@@ -1,0 +1,45 @@
+vmType: qemu
+arch: x86_64
+
+images:
+  # Aktuelles RedHat-kompatibles Cloud-Image (z. B. AlmaLinux / Rocky / CentOS Stream)
+  - location: "https://repo.almalinux.org/almalinux/9/cloud/x86_64/images/AlmaLinux-9-GenericCloud-latest.x86_64.qcow2"
+    arch: x86_64
+
+cpus: 4
+memory: "8GiB"
+
+# Interface 1 (Default user-mode/slirp) übernimmt den Internetzugang.
+# Interface 2 hängt im internen Netz (je nach Lima-Version: bridged/shared/host).
+networks:
+  - lima: shared # ggf. an deine ~/.lima/_config/networks.yaml anpassen
+
+provision:
+  - mode: system
+    script: |
+      set -euo pipefail
+      cat >/etc/sysctl.d/99-router.conf <<'EOF'
+      net.ipv4.ip_forward=1
+      EOF
+      sysctl --system
+
+      # Paket-Beispiel für DHCP/TFTP (falls du dnsmasq auf VM 1 nutzt)
+      #if command -v dnf >/dev/null 2>&1; then
+      #  dnf -y install dnsmasq firewalld || true
+      #fi
+
+probes:
+  - mode: readiness
+    description: "Check SSH availability"
+    script: |
+      #!/bin/sh
+      systemctl is-active --quiet sshd
+
+portForwards:
+  - guestPort: 80
+    hostPort: 8080
+    hostIP: "127.0.0.1"
+  - guestPort: 443
+    hostPort: 8443
+    hostIP: "127.0.0.1"
+
