@@ -46,6 +46,7 @@ EOF
 ### Foreman Install prepration
 
 ```command
+limactl network create foreman --gateway 10.100.10.1
 limactl list 
 # limactl stop foreman
 # limactl delete delete 

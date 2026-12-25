@@ -1,0 +1,9 @@
+vmType: qemu
+arch: "x86_64"
+images:
+  # Beispiel: schlankes Netboot-/iPXE- oder Installer-Image statt klassischem PXE-ROM
+  - location: "https://boot.netboot.xyz/ipxe/netboot.xyz.iso"
+    arch: "x86_64"
+networks:
+  - lima: shared
+    # interface: "lima0"

@@ -12,7 +12,8 @@ memory: "8GiB"
 # Interface 1 (Default user-mode/slirp) übernimmt den Internetzugang.
 # Interface 2 hängt im internen Netz (je nach Lima-Version: bridged/shared/host).
 networks:
-  - lima: shared # ggf. an deine ~/.lima/_config/networks.yaml anpassen
+  - lima: foreman
+    # interface: lima-shared
 
 provision:
   - mode: system
