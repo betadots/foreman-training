@@ -77,7 +77,6 @@ Example output:
 export FOREMAN_IP=$(sudo virsh domifaddr foreman-train | grep ipv4 | awk '{ print $4 }' | cut -d '/' -f1)
 ```
 
-
 ### Cloud init cleanup
 
 ```command
@@ -97,10 +96,10 @@ scp -r kvm/foreman_config user@$FOREMAN_IP:
 ```command
 ssh user@$FOREMAN_IP
 sudo -i
-bash /home/user/bootsrap_foreman.sh
+bash /home/user/bootstrap_foreman.sh
 ```
 
-## Do the training course.
+## Do the training course
 
 Continue with training course
 
@@ -138,3 +137,39 @@ sudo virt-install \
   --noautoconsole
 ```
 
+## Cleanup
+
+### Remove VMs
+
+```command
+sudo virsh destroy foreman-train
+sudo virsh destroy foreman-client-alma
+sudo virsh destroy foreman-client-debian
+sudo virsh undefine foreman-train
+sudo virsh undefine foreman-client-alma
+sudo virsh undefine foreman-client-debian
+```
+
+### Remove adopted images
+
+```command
+sudo virsh vol-list --pool images
+```
+
+Beispiel Ausgabe:
+
+```text
+$ sudo virsh vol-list --pool images
+ Name                                           Path
+----------------------------------------------------------------------------------------------------------------------
+ AlmaLinux-9-GenericCloud-latest.x86_64.qcow2   /var/lib/libvirt/images/AlmaLinux-9-GenericCloud-latest.x86_64.qcow2
+ foreman-seed.iso                               /var/lib/libvirt/images/foreman-seed.iso
+ foreman-train.qcow2                            /var/lib/libvirt/images/foreman-train.qcow2
+```
+
+```command
+sudo virsh vol-delete --pool images foreman-seed.iso
+sudo virsh vol-delete --pool images foreman-train.qcow2
+sudo virsh vol-delete --pool images foreman-client-debian.qcow2
+sudo virsh vol-delete --pool images foreman-client-alma.qcow2
+```

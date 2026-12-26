@@ -12,135 +12,109 @@ Seit Foreman 3.19 besteht ausserdem die Moeglichkeit Foreman/Katello auf Basis v
 Fuer eine Installation auf einer existierenden VM bitte das Dokument [../01_installation_vm](../01_installation_vm) verwenden.
 Achtung: eine so erzeugt VM kann nicht fuer das Training verwendet werden!
 
-## Vagrant Installation
+## KVM Installation
 
-Bitte eine aktuelle Version von Vagrant installieren: [https://developer.hashicorp.com/vagrant/downloads](https://developer.hashicorp.com/vagrant/downloads)
-Achtung: wenn Vagrant schon installiert ist, dann unbedingt pruefen, ob die Version aktuell ist!
+## Install required software
 
-    which vagrant
-    vagrant --version
+```command
+sudo apt install libvirt-clients libvirt-daemon virt-install virt-viewer virt-manager cloud-utils
+```
 
-Debian:
+1. check that kvm driver is loaded `sudo lsmod | grep kvm`.
+   either `kvm_intel` or `kvm_amd` must be loaded
+1. check that user is member of `kvm` group `grep kvm /etc/group | grep $USER`
 
-    wget -O- https://apt.releases.hashicorp.com/gpg | gpg --dearmor | sudo tee /usr/share/keyrings/hashicorp-archive-keyring.gpg
-    echo "deb [signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/hashicorp.list
-    sudo apt update && sudo apt install vagrant
+### prepare bridges
 
-CentOS:
+```command
+sudo virsh net-start default
+sudo virsh net-autostart default
+sudo virsh net-define foreman-lab.xml
+sudo virsh net-autostart foreman-lab
+sudo virsh net-start foreman-lab
+```
 
-    sudo yum install -y yum-utils
-    sudo yum-config-manager --add-repo https://rpm.releases.hashicorp.com/RHEL/hashicorp.repo
-    sudo yum -y install vagrant
+### Import almalinux image
 
-Windows:
+```command
+pushd /var/lib/libvirt/images
+sudo curl -LO https://repo.almalinux.org/almalinux/9/cloud/x86_64/images/AlmaLinux-9-GenericCloud-latest.x86_64.qcow2
+popd
 
-    choco install vagrant
+sudo qemu-img create -f qcow2 -F qcow2 \
+  -b /var/lib/libvirt/images/AlmaLinux-9-GenericCloud-latest.x86_64.qcow2 \
+  /var/lib/libvirt/images/foreman-train.qcow2 80G
+```
 
-Mac OS:
+### Create image for cloud-init
 
-    brew install vagrant
+Achtung! In `kvm/foreman-cloud-init/user-data` den eigenen public SSH Key hinterlegen!
 
-Falls Vagrant vorher schon installiert war, muss man die Plugins reaktivieren: `vagrant plugin expunge --reinstall`
-
-## Vagrant Erweiterungen
-
-Es werden zwei Vagrant Plugins eingesetzt:
-
-- vagrant-hostmanager
-- vagrant-vbguest
-- vagrant-disksize
-
-Das Hostmanager Plugin erzeugt auf dem Trainings Laptop Einträge in /etc/hosts, so dass man mit dem Browser direkt auf die VM zugreiffen kann.
-
-Das VBGuest Plugin installiert automatisch die VirtualBox Guest Extensions in einer VM, damit wir dieses GIT Repository als ein Volume in die VM mounten können.
-
-Das Disksize Plugin passt die Standardgröße (10 GB) an die Bedürfnisse an. In unserem Fall bekommt der Foreman Server eine root-Disk mit 50 GB.
-
-    vagrant plugin install vagrant-hostmanager
-    vagrant plugin install vagrant-vbguest
-    vagrant plugin install vagrant-disksize
-
-Falls die Plugins schon installiert waren, kann man prüfen, ob Aktualisierungen vorliegen:
-
-    vagrant plugin update
-
-Achtung: Nach einem Update von Vagrant kann es zu einem SSL Fehler kommen.
-In diesem Fall muss das folgende Kommando ausgeführt werden:
-
-    vagrant plugin install --plugin-clean-sources --plugin-source https://rubygems.org vagrant-hostmanager
-    vagrant plugin install --plugin-clean-sources --plugin-source https://rubygems.org vagrant-vbguest
-    vagrant plugin install --plugin-clean-sources --plugin-source https://rubygems.org vagrant-disksize
-
-## Vagrant Box
-
-Vagrant arbeitet mit vorbereiteten VM Images. Wir muessen das boxomatic/centos-stream-9 Image lokal ablegen:
-
-    vagrant box add boxomatic/centos-stream-9 --provider virtualbox
-
-## VirtualBox Vorbereitung
-
-Unbedingt pruefen, ob die Host-only Netzwerke einen DHCP Server aktiviert haben !!
-
-VirtualBox -> Datei -> Host-Only Netzwerk -> DHCP Server
-
-Wenn der Host-Only DHCP Server aktiv ist: deaktivieren.
-Wenn im DHCP Server Daten hinterlegt sind, diese bitte durch '0.0.0.0' ersetzen (auch wenn man DHCP danach ausschaltet.
-
-Wenn man den DHCP Server deaktivieren musste, muss das Linux System neu gestartet werden! Unbedingt neu starten!
-
-## Virtualbox
-
-Als Virtualisierungsbackend wird [Virtualbox](https://virtualbox.org) genutzt.
-Bitte prüfen, ob Virtualbox installiert ist, notfalls nachinstallieren.
-Ausserdem werden die VirtualBox Guest Extensoins benötigt.
-
-Achtung: auf Linux pruefen, dass der lokale User in der Gruppe `vboxusers` aufgenommen wurde: `id`
-Wenn die Gruppe fehlt: `usermod -a -G vboxusers <username>` ausfuehren und neu einloggen.
+```command
+pushd kvm/foreman-cloud-init
+sudo cloud-localds -N network-config /var/lib/libvirt/images/foreman-seed.iso user-data meta-data
+popd
+```
 
 ## VM starten
 
-Bei Systemen mit wenig Festplattenplatz, bitte in der Datei `vagrant/Vagrantfile` die Groesse anpassen, wenn man nicht genug Platz hat.
 
-Jetzt kann die VM instantiiert werden:
+```command
+sudo virt-install \
+  --name foreman-train \
+  --memory 16384 \
+  --vcpus 4 \
+  --os-variant almalinux9 \
+  --import \
+  --disk path=/var/lib/libvirt/images/foreman-train.qcow2,format=qcow2,bus=virtio \
+  --disk path=/var/lib/libvirt/images/foreman-seed.iso,device=cdrom \
+  --network network=default,model=virtio \
+  --network network=foreman-lab,model=virtio \
+  --graphics none \
+  --noautoconsole
+```
 
-    cd vagrant
-    vagrant up foreman.betadots.training --provider virtualbox
+### get Foreman IP Address
 
-Achtung: wenn es hier zu einer Fehlermeldung kommt: `VBoxManage error: Code E_ACCESSDENIED (0x80070005)` dann muss Virtualbox konfiguriert werden (meist nur Linux).
+```command
+sudo virsh domifaddr foreman-train
+```
 
-Anlegen der Datei `/etc/vbox/networks.conf`:
+Example output:
 
-    * 0.0.0.0/0 ::/0
+```text
+ Name       MAC address          Protocol     Address
+-------------------------------------------------------------------------------
+ vnet2      52:54:00:44:86:22    ipv4         192.168.122.235/24
+```
 
-Achtung 2: Bei Nutzung von VirtualBox v7 oder neuer, muss das `kvm` und `kvm_intel` Kernel Modul geblacklistet werden:
+```command
+export FOREMAN_IP=$(sudo virsh domifaddr foreman-train | grep ipv4 | awk '{ print $4 }' | cut -d '/' -f1)
+```
 
-`/etc/modprobe.d/kvm-blacklist.conf`
+### Cloud init cleanup
 
-    blacklist kvm_intel
+```command
+sudo virsh change-media foreman-train sda --eject --config 2>/dev/null || \
+sudo virsh detach-disk foreman-train /var/lib/libvirt/images/foreman-seed.iso --config
+```
 
-Dann unbedingt einen Reboot machen!!
+### Prepare Setup
 
-Danach Login:
+```command
+scp kvm/bootstrap_foreman.sh user@$FOREMAN_IP:
+scp -r kvm/foreman_config user@$FOREMAN_IP:
+```
 
-    vagrant ssh foreman.betadots.training
-    sudo -i
+### Run Setup
 
-Wenn man am Abend das Laptop ausschalten will, muss man die VM vorher sichern (nicht herunterfahren!):
-
-    vagrant suspend foreman.betadots.training
-
-Am naechsten Tag kann die VM wieder geladen werden:
-
-    vagrant resume foreman.betadots.training
+```command
+ssh user@$FOREMAN_IP
+sudo -i
+bash /home/user/bootstrap_foreman.sh
+```
 
 ## VM pruefen
-
-Pruefen, ob VirtualBox Guest Extensions geladen sind.
-
-    df -kh | grep vagrant
-
-Wenn hier keine Ausgabe erscheint, dann muss de VM neu instantiiert werden.
-Bitte abmelden von der Vagrant Box und die Ausgabe analysieren.
 
 Pruefen, ob eth1 Interface eine IP hat, `ip a`. Wenn nein: `ifup eth1`
 
@@ -150,11 +124,15 @@ Der Foreman Installer erwartet eine Namensauflösung innerhalb der VM.
 
 In `/etc/hosts` sicherstellen, dass folgender Eintrag entfernt wird:
 
-    127.0.1.1 foreman.betadots.training foreman
+```text
+127.0.1.1 foreman.betadots.training foreman
+```
 
 Der folgender Eintrag muss vorhanden sein:
 
-    10.100.10.101 foreman.betadots.training foreman
+```text
+10.100.10.101 foreman.betadots.training foreman
+```
 
 Achtung 2:
 
@@ -179,27 +157,34 @@ Achtung ab Version Foreman 3.4 and Katello 4.6! Tuning parameter!
 
 Jetzt kann der Foreman Installer gestartet werden:
 
-    foreman-installer --scenario katello -i --tuning development
+```command
+foreman-installer --scenario katello -i --tuning development
+```
 
 Im interaktiven Modus können Komponenten hinzugefügt oder entfernt werden.
 Wir nutzen den interaktiven Modus nur, um eine Übersicht über die Möglichkeiten uz erhalten.
 
-    69. [✓] Configure foreman_proxy_plugin_remote_execution_script
+```text
+69. [✓] Configure foreman_proxy_plugin_remote_execution_script
+```
 
 Dann Punkt `Cancel run without Saving` auswaehlen.
 
 Jetzt kann der Installer richtig gestartet werden:
 
-    foreman-installer --scenario katello \
-        --enable-foreman-plugin-remote-execution \
-        --enable-foreman-proxy-plugin-remote-execution-script \
-        --enable-foreman-cli-remote-execution \
-        --enable-foreman-cli-tasks --enable-foreman-plugin-tasks \
-        --tuning development
+```command
+foreman-installer --scenario katello \
+    --enable-foreman-plugin-remote-execution \
+    --enable-foreman-proxy-plugin-remote-execution-script \
+    --enable-foreman-cli-remote-execution \
+    --enable-foreman-cli-tasks --enable-foreman-plugin-tasks \
+    --tuning development
+```
 
 Die Installation dauert.
 Nach einiger Zeit kommt eine Abschlussmeldung:
 
+```text
     * Foreman is running at <https://foreman.betadots.training>
         Initial credentials are admin / iwhECcnoGS4sqGDc
     * To install an additional Foreman proxy on separate machine continue by running:
@@ -208,26 +193,35 @@ Nach einiger Zeit kommt eine Abschlussmeldung:
     * Foreman Proxy is running at <https://foreman.betadots.training:9090>
 
     The full log is at /var/log/foreman-installer/katello.log
+```
 
 Falls man diese Ausgabe nicht gesichert hat und das Passwort verloren hat, kann man das initiale Passwort aus der Answer-Datei auslesen:
 
-    grep initial_admin_password /etc/foreman-installer/scenarios.d/katello-answers.yaml
-      initial_admin_password: <hier steht das initiale passwort>
+```command
+grep initial_admin_password /etc/foreman-installer/scenarios.d/katello-answers.yaml
+  initial_admin_password: <hier steht das initiale passwort>
+```
 
 Falls diese Datei nicht mehr vorhanden ist, kann man ein neues Admin Passwort setzen:
 
-    foreman-rake permissions:reset
+```command
+foreman-rake permissions:reset
+```
 
 Man kann auch ein Passwort bei der Installation angeben:
 
-    --foreman-initial-admin-password p4ssw0rd
+```text
+  --foreman-initial-admin-password p4ssw0rd
+```
 
 ## Greenfield <-> Brownfield
 
 Im Training gehen wir davon aus, dass Infrastruktur Komponenten, wie DHCP, DNS, TFTP bereits vorhanden sind.
 Die Integration erfolgt üblicherweise über Parameter für den `foreman-installer`.
 
-    foreman-installer --help
+```command
+foreman-installer --help
+```
 
 Im Training nehmen wir die Integration erst nach der Installation vor.
 
@@ -243,48 +237,55 @@ Falls man die Sprache im Webinterface anpassen möchte, muss man Rechts Oben auf
 
 Auf dem Foreman Server:
 
-    foreman-installer --enable-foreman-plugin-ansible \
-      --enable-foreman-proxy-plugin-ansible \
-      --enable-foreman-cli-ansible
+```command
+foreman-installer --enable-foreman-plugin-ansible \
+  --enable-foreman-proxy-plugin-ansible \
+  --enable-foreman-cli-ansible
+```
 
 Auf einem zusätzlichen Smart-Proxy (NICHT im Training!):
 
-    foreman-installer
-      --no-enable-foreman \
-      --no-enable-katello \
-      --scenario foreman-proxy-content \
-      --enable-foreman-proxy-plugin-ansible
+```command
+foreman-installer
+  --no-enable-foreman \
+  --no-enable-katello \
+  --scenario foreman-proxy-content \
+  --enable-foreman-proxy-plugin-ansible
+```
 
 ### Foreman/Puppet
 
 Aktivierung von Puppet auf dem Foreman Server mit Hilfe von installer Optionen:
 
-    foreman-installer --enable-foreman-plugin-puppet \
-      --enable-foreman-cli-puppet \
-      --foreman-proxy-puppet true \
-      --foreman-proxy-puppetca true \
-      --enable-puppet \
-      --puppet-server true \
-      --puppet-client-package openvox-agent \
-      --puppet-server-package openvox-server \
-      --puppet-server-foreman-ssl-ca /etc/pki/katello/puppet/puppet_client_ca.crt \
-      --puppet-server-foreman-ssl-cert /etc/pki/katello/puppet/puppet_client.crt \
-      --puppet-server-foreman-ssl-key /etc/pki/katello/puppet/puppet_client.key
+```command
+foreman-installer --enable-foreman-plugin-puppet \
+  --enable-foreman-cli-puppet \
+  --foreman-proxy-puppet true \
+  --foreman-proxy-puppetca true \
+  --enable-puppet \
+  --puppet-server true \
+  --puppet-client-package openvox-agent \
+  --puppet-server-package openvox-server \
+  --puppet-server-foreman-ssl-ca /etc/pki/katello/puppet/puppet_client_ca.crt \
+  --puppet-server-foreman-ssl-cert /etc/pki/katello/puppet/puppet_client.crt \
+  --puppet-server-foreman-ssl-key /etc/pki/katello/puppet/puppet_client.key
+```
 
 Aktivierung von Puppet auf einem zusätzlichen Smart-Proxy (NICHT im Training!):
 
-    foreman-installer --scenario foreman-proxy-content \
-      --foreman-proxy-puppet true \
-      --foreman-proxy-puppetca true \
-      --enable-puppet \
-      --puppet-server true \
-      --puppet-client-package openvox-agent \
-      --puppet-server-package openvox-server \
-      --puppet-server-foreman-ssl-ca /etc/pki/katello/puppet/puppet_client_ca.crt \
-      --puppet-server-foreman-ssl-cert /etc/pki/katello/puppet/puppet_client.crt \
-      --puppet-server-foreman-ssl-key /etc/pki/katello/puppet/puppet_client.key \
-      --puppet-server-foreman-url "foreman.example.com"
-
+```command
+foreman-installer --scenario foreman-proxy-content \
+  --foreman-proxy-puppet true \
+  --foreman-proxy-puppetca true \
+  --enable-puppet \
+  --puppet-server true \
+  --puppet-client-package openvox-agent \
+  --puppet-server-package openvox-server \
+  --puppet-server-foreman-ssl-ca /etc/pki/katello/puppet/puppet_client_ca.crt \
+  --puppet-server-foreman-ssl-cert /etc/pki/katello/puppet/puppet_client.crt \
+  --puppet-server-foreman-ssl-key /etc/pki/katello/puppet/puppet_client.key \
+  --puppet-server-foreman-url "foreman.example.com"
+```
 
 ## SSH Remote Execution
 
@@ -294,26 +295,32 @@ Dazu muss der Foreman-Proxy User einen SSH Key haben, der in der Infrastruktur v
 
 Lösung 1: manuelles kopieren vom Smart-Proxy - NICHT im Training
 
-    su - foreman-proxy
-    ssh-copy-id -i /var/lib/foreman-proxy/ssh/id_rsa_foreman_proxy.pub `root@target.example.com`
-    exit
+```command
+su - foreman-proxy
+ssh-copy-id -i /var/lib/foreman-proxy/ssh/id_rsa_foreman_proxy.pub `root@target.example.com`
+exit
+```
 
 Prüfen der Verbindung:
 
-    su - foreman-proxy
-    ssh -i /var/lib/foreman-proxy/ssh/id_rsa_foreman_proxy root@target.example.com
-    exit
+```command
+su - foreman-proxy
+ssh -i /var/lib/foreman-proxy/ssh/id_rsa_foreman_proxy root@target.example.com
+exit
+```
 
 Lösung 2: Foreman SmartProxy API - das wollen wir machen!
 
 Auf dem Ziel System (in unserem Fall der Foreman Server):
 
-    su - foreman-proxy -s /bin/bash
-    mkdir ~/.ssh
-    curl https://foreman.betadots.training:9090/ssh/pubkey >> ~/.ssh/authorized_keys
-    chmod 700 ~/.ssh
-    chmod 600 ~/.ssh/authorized_keys
-    exit
+```command
+su - foreman-proxy -s /bin/bash
+mkdir ~/.ssh
+curl https://foreman.betadots.training:9090/ssh/pubkey >> ~/.ssh/authorized_keys
+chmod 700 ~/.ssh
+chmod 600 ~/.ssh/authorized_keys
+exit
+```
 
 Lösung 3: Kickstart Template
 
@@ -332,24 +339,30 @@ Generelle Anleitung:
 
 Im Foreman Web UI:
 
+```text
     Hosts
       -> Register Host
         -> Generate
+```
 
 Hier wird ein Kommando erzeugt, welches kopiert und auf dem Smart-Proxy ausgeführt wird.
 
 Danach muss die Subscription konfiguriert werden (nur Demo, kommt später):
 
-    subscription-manager config \
-      --rhsm.baseurl=<https://loadbalancer.example.com/pulp/content> \
-      --server.hostname=loadbalancer.example.com
+```command
+subscription-manager config \
+  --rhsm.baseurl=<https://loadbalancer.example.com/pulp/content> \
+  --server.hostname=loadbalancer.example.com
+```
 
 ## Konfiguration von Diensten
 
 Nun muessen die Infrastruktur-Dienste konfiguriert werden.
 Wir nutzen im Training dafuer Puppet Manifeste, die lokal deployed werden (machen!!):
 
-    puppet apply /vagrant_foreman/scripts/foreman_config.pp
+```command
+puppet apply /home/user/foreman_config/foreman_config.pp
+```
 
 ## Konfiguration Namensaufloesung
 
@@ -361,6 +374,7 @@ Wenn das Kommando keine IP zurückliefert, muss in `/etc/named.conf` der Forward
 
 z.B. (Auszug) [vagrant/config_files/named.conf](vagrant/config_files/named.conf)
 
+```config
     ...
     options {
       listen-on port 53 { any; };
@@ -370,6 +384,7 @@ z.B. (Auszug) [vagrant/config_files/named.conf](vagrant/config_files/named.conf)
       forwarders      { 192.168.1.5; }; <- Anpassen z.B. auf internen DNS Server
     };
     ...
+```
 
 Nach der Änderung an der Config Datei muss das `puppet apply /vagrant_foreman/scripts/foreman_config.pp` erneut ausgeführt werden.
 
@@ -384,10 +399,12 @@ Einloggen als Admin mit dem Browser: [https://foreman.betadots.training](https:/
 Wir möchten gerne Puppet 8 nutzen.
 Dafür muss eine globale Variable gesetzt werden:
 
+```text
     Foreman Login
       -> Configure
         -> Global Parameters
           -> Create Parameter
+```
 
 Name: enable-puppet8
 
@@ -420,41 +437,51 @@ Hinweis: wir aktivieren den Smart Proxy auf dem Foreman Server. Wenn man weitere
 
 ### DHCPD
 
-    foreman-installer --foreman-proxy-dhcp true \
-        --foreman-proxy-dhcp-config /etc/dhcp/dhcpd.conf \
-        --foreman-proxy-dhcp-leases /var/lib/dhcpd/dhcpd.leases \
-        --foreman-proxy-dhcp-omapi-port 7911 \
-        --foreman-proxy-dhcp-server 10.100.10.101 \
-        --foreman-proxy-dhcp-interface eth1 \
-        --foreman-proxy-dhcp-managed false \
-        --foreman-proxy-dhcp-provider isc
+```command
+foreman-installer --foreman-proxy-dhcp true \
+    --foreman-proxy-dhcp-config /etc/dhcp/dhcpd.conf \
+    --foreman-proxy-dhcp-leases /var/lib/dhcpd/dhcpd.leases \
+    --foreman-proxy-dhcp-omapi-port 7911 \
+    --foreman-proxy-dhcp-server 10.100.10.101 \
+    --foreman-proxy-dhcp-interface eth1 \
+    --foreman-proxy-dhcp-managed false \
+    --foreman-proxy-dhcp-provider isc
+```
 
 ### DNS
 
-    foreman-installer --foreman-proxy-dns true \
-        --foreman-proxy-dns-provider nsupdate \
-        --foreman-proxy-dns-ttl 86400 \
-        --foreman-proxy-dns-managed false \
-        --foreman-proxy-dns-server 127.0.0.1 \
-        --foreman-proxy-keyfile /etc/rndc.key
+```command
+foreman-installer --foreman-proxy-dns true \
+    --foreman-proxy-dns-provider nsupdate \
+    --foreman-proxy-dns-ttl 86400 \
+    --foreman-proxy-dns-managed false \
+    --foreman-proxy-dns-server 127.0.0.1 \
+    --foreman-proxy-keyfile /etc/rndc.key
+```
 
 ### TFTP
 
-    foreman-installer --foreman-proxy-tftp true \
-        --foreman-proxy-tftp-managed false \
-        --foreman-proxy-tftp-root /tftpboot/ \
-        --foreman-proxy-tftp-servername foreman.betadots.training
+```command
+foreman-installer --foreman-proxy-tftp true \
+    --foreman-proxy-tftp-managed false \
+    --foreman-proxy-tftp-root /tftpboot/ \
+    --foreman-proxy-tftp-servername foreman.betadots.training
+```
 
 Die Einstellungen für Smart Proxies koennen im Webinterface analysiert werden:
 
+```text
     Foreman Login
       -> Infrastructure
         -> Smart proxies
+```
 
 Im Menu rechts oben finde man Actions:
 
+```text
     Actions
       -> Refresh
+```
 
 Klick auf 'foreman.betadots.training'
 
