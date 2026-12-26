@@ -8,6 +8,10 @@
 sudo apt install libvirt-clients libvirt-daemon virt-install virt-viewer virt-manager cloud-utils
 ```
 
+1. check that kvm driver is loaded `sudo lsmod | grep kvm`.
+   either `kvm_intel` or `kvm_amd` must be loaded
+1. check that user is member of `kvm` group `grep kvm /etc/group | grep $USER`
+
 ### prepare bridges
 
 ```command
@@ -38,7 +42,7 @@ sudo cloud-localds -N network-config /var/lib/libvirt/images/foreman-seed.iso us
 popd
 ```
 
-## Statr Foreman image
+## Start Foreman image
 
 ```command
 sudo virt-install \
@@ -96,7 +100,9 @@ sudo -i
 bash /home/user/bootsrap_foreman.sh
 ```
 
-### Do the training course.
+## Do the training course.
+
+Continue with training course
 
 ## Second VM
 
