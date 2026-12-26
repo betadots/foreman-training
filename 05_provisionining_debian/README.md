@@ -89,20 +89,6 @@ OS auswaehlen
 
 Submit
 
-## Host erzeugen in VirtualBox
-
-Hinweis: die Images werden initial in eine RAM Disk geladen. Deshalb benötigt die VM mindesten 4096 MB RAM.
-
-New -> Host -> 4096 MB RAM -> 20 GB HDD
-
-Boot Einstellungen ändern: 1. Festplatte -> 2. Netzwerk
-Netzwerk ändern: gleiches vboxnet, wie foreman.betadots.training
-MAC Adresse notieren
-
-### ACHTUNG
-
-Nach dem Anlegen der VM in Virtual Box unbedingt den Status des VirtualBox-internen DHCP Servers prüfen! Dieser muss deaktiviert sein. Die in der VirtualBox UI angegebene IP Adresse ist egal.
-
 ## Host in Foreman anlegen
 
     Foreman Login
@@ -129,6 +115,20 @@ Operating System Tab:
 
 Submit
 
-## Host in VirtualBox starten
+## Host starten
+
+```command
+sudo virt-install \
+  --name foreman-client-debian \
+  --memory 2048 \
+  --vcpus 2 \
+  --os-variant debian12 \
+  --disk path=/var/lib/libvirt/images/foreman-client-debian.qcow2,size=20,format=qcow2 \
+  --network network=foreman-lab,model=virtio,mac=52:54:00:10:00:12 \
+  --pxe \
+  --boot network,hd \
+  --graphics vnc,listen=127.0.0.1 \
+  --noautoconsole
+```
 
 Weiter mit Teil 6 [Deprovisionieren](../06_deprovisioning)
