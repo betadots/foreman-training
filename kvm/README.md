@@ -18,6 +18,10 @@ sudo apt install libvirt-clients libvirt-daemon virt-install virt-viewer virt-ma
 
 ```command
 brew install cdrtools qemu libvirt
+wget -O cloud-localds https://github.com/canonical/cloud-utils/raw/main/bin/cloud-localds
+sudo sed 's/genisoimage/mkisofs/g' cloud-localds > /usr/local/bin/cloud-localds
+sudo chmod 755 /usr/local/bin/cloud-localds
+sudo brew services start libvirt
 ```
 
 ### prepare bridges
