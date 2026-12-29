@@ -4,6 +4,8 @@
 
 ### Install required software
 
+#### Linux
+
 ```command
 sudo apt install libvirt-clients libvirt-daemon virt-install virt-viewer virt-manager cloud-utils
 ```
@@ -11,6 +13,12 @@ sudo apt install libvirt-clients libvirt-daemon virt-install virt-viewer virt-ma
 1. check that kvm driver is loaded `sudo lsmod | grep kvm`.
    either `kvm_intel` or `kvm_amd` must be loaded
 1. check that user is member of `kvm` group `grep kvm /etc/group | grep $USER`
+
+#### MacOS
+
+```command
+brew install cdrtools qemu libvirt
+```
 
 ### prepare bridges
 
