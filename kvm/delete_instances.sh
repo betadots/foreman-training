@@ -32,20 +32,14 @@ case "$target" in
     ;;
 esac
 
-# check for script start locatoin
-if [ $(dirname $0) != '.' ]; then
-  echo "You MUST run the script from the kvm folder directly"
-  exit
-fi
-
 for line in ${target_list[@]}; do
   echo "Deleting $line"
   sudo virsh destroy $line
   sudo virsh undefine $line
   sudo virsh vol-delete --pool images $line.qcow2
   sudo virsh vol-delete --pool images $line-seed.iso
-  sudo rm -fr /var/lib/libvirt/iames/$line.qcow2
-  sudo rm -fr /var/lib/libvirt/iames/$line-seed.iso
+  sudo rm -fr /var/lib/libvirt/images/$line.qcow2
+  sudo rm -fr /var/lib/libvirt/images/$line-seed.iso
 done
 # sudo virsh vol-delete --pool images AlmaLinux-9-GenericCloud-latest.x86_64.qcow2
 

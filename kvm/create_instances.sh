@@ -5,6 +5,12 @@ if [ "$EUID" -ne 0 ]
   exit
 fi
 
+if [ $(echo $BASH_SOURCE | grep kvm) ]; then
+  xmlpath='kvm/'
+else
+  xmlpath=''
+fi
+
 # sanity check
 which virt-install || { echo 'No virt-install'; exit 1; }
 which virsh || { echo 'No virsh'; exit 1; }
@@ -26,7 +32,7 @@ for name in 'default' 'foreman-lab'; do
   else
     case $name in
       'foreman-lab')
-        sudo virsh net-define $name.xml
+        sudo virsh net-define $xmlpath$name.xml
         ;;
       'default')
         sudo virsh net-define /usr/share/libvirt/networks/default.xml
@@ -61,12 +67,6 @@ case "$target" in
     ;;
 esac
 
-# check for script start locatoin
-if [ $(dirname $0) != '.' ]; then
-  echo "You MUST run the script from the kvm folder directly"
-  exit
-fi
-
 echo 'check and download alma genric image'
 if [ ! -f /var/lib/libvirt/images/AlmaLinux-9-GenericCloud-latest.x86_64.qcow2 ]; then
   pushd /var/lib/libvirt/images
@@ -96,7 +96,7 @@ for line in "${target_list[@]}"; do
       fi
       echo "$line: generate node specific cloud-init disk - one time only"
       if [ ! -f /var/lib/libvirt/images/$line-seed.iso ]; then
-        pushd $line-cloud-init
+        pushd $xmlpath$line-cloud-init
         cloud-localds -N network-config /var/lib/libvirt/images/$line-seed.iso user-data meta-data
         virsh pool-refresh images
         popd
@@ -136,8 +136,8 @@ for line in "${target_list[@]}"; do
       ;;
     'alma')
       sudo virt-install \
-        --name foreman-client-alma \
-        --memory 2048 \
+        --name alma \
+        --memory 4096 \
         --vcpus 2 \
         --os-variant almalinux9 \
         --disk path=/var/lib/libvirt/images/foreman-client-alma.qcow2,size=20,format=qcow2 \
@@ -149,7 +149,7 @@ for line in "${target_list[@]}"; do
       ;;
     'debian')
       sudo virt-install \
-        --name foreman-client-debian \
+        --name debian \
         --memory 2048 \
         --vcpus 2 \
         --os-variant debian12 \

@@ -43,7 +43,7 @@ popd
 
 sudo qemu-img create -f qcow2 -F qcow2 \
   -b /var/lib/libvirt/images/AlmaLinux-9-GenericCloud-latest.x86_64.qcow2 \
-  /var/lib/libvirt/images/foreman-train.qcow2 80G
+  /var/lib/libvirt/images/foreman.qcow2 80G
 ```
 
 ### Create image for cloud-init
@@ -61,12 +61,12 @@ popd
 
 ```command
 sudo virt-install \
-  --name foreman-train \
+  --name foreman \
   --memory 16384 \
   --vcpus 4 \
   --os-variant almalinux9 \
   --import \
-  --disk path=/var/lib/libvirt/images/foreman-train.qcow2,format=qcow2,bus=virtio \
+  --disk path=/var/lib/libvirt/images/foreman.qcow2,format=qcow2,bus=virtio \
   --disk path=/var/lib/libvirt/images/foreman-seed.iso,device=cdrom \
   --network network=default,model=virtio \
   --network network=foreman-lab,model=virtio \
@@ -77,7 +77,7 @@ sudo virt-install \
 ### get Foreman IP Address
 
 ```command
-sudo virsh domifaddr foreman-train
+sudo virsh domifaddr foreman
 ```
 
 Example output:
@@ -89,14 +89,14 @@ Example output:
 ```
 
 ```command
-export FOREMAN_IP=$(sudo virsh domifaddr foreman-train | grep ipv4 | awk '{ print $4 }' | cut -d '/' -f1)
+export FOREMAN_IP=$(sudo virsh domifaddr foreman | grep ipv4 | awk '{ print $4 }' | cut -d '/' -f1)
 ```
 
 ### Cloud init cleanup
 
 ```command
-sudo virsh change-media foreman-train sda --eject --config 2>/dev/null || \
-sudo virsh detach-disk foreman-train /var/lib/libvirt/images/foreman-seed.iso --config
+sudo virsh change-media foreman sda --eject --config 2>/dev/null || \
+sudo virsh detach-disk foreman /var/lib/libvirt/images/foreman-seed.iso --config
 ```
 
 ### Prepare Setup
@@ -227,7 +227,7 @@ Im Training nehmen wir die Integration erst nach der Installation vor.
 
 ## Foreman
 
-Einloggen als Admin mit dem Browser: [https://foreman.betadots.training](https://foreman.betadots.training)
+Einloggen als Admin mit dem Browser: [https://$FOREMAN_IP](https://$FOREMAN_IP)
 
 Falls man die Sprache im Webinterface anpassen möchte, muss man Rechts Oben auf "Admin User" -> "Mein Account" klicken und "Sprache" neu setzen
 

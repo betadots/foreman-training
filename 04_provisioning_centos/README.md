@@ -98,6 +98,8 @@ Beispiel Suchen: kind=PXELinux
 
 "Build PXE Default"
 
+Achtung: foreman-proxy User muss in das tftboot Verzeichnis schreiben können. `chown -R foreman-proxy. /tftpboot`
+
 ### Installation media
 
 Wenn man einen eigenen anstelle der CentOS Mirror verwenden möchte:
@@ -131,7 +133,8 @@ Submit
 
     Foreman Login
       -> Hosts
-        -> Operating Systems
+        -> Provisioning Setup
+          -> Operating Systems
 
 OS auswählen
 
