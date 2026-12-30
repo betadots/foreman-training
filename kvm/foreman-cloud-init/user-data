@@ -1,0 +1,32 @@
+#cloud-config
+hostname: foreman
+fqdn: foreman.betadots.training
+manage_etc_hosts: true
+timezone: Europe/Berlin
+
+users:
+  - name: user
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    groups: wheel
+    shell: /bin/bash
+    lock_passwd: true
+    ssh_authorized_keys:
+      - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEoIXmRtsM0265C/Pyh3lK5J/RchzlvLT4D1uJc0HrpW tuxmea@workhorse
+
+write_files:
+  - path: /etc/sysctl.d/99-foreman-gateway.conf
+    content: |
+      net.ipv4.ip_forward = 1
+
+runcmd:
+  - sysctl --system
+  - systemctl enable --now firewalld
+  - firewall-cmd --zone=external --add-interface=eth0 --permanent
+  - firewall-cmd --zone=internal --add-interface=eth1 --permanent
+  - firewall-cmd --zone=external --add-masquerade --permanent
+  - firewall-cmd --zone=internal --add-service=dhcp --permanent
+  - firewall-cmd --zone=internal --add-service=dns --permanent
+  - firewall-cmd --zone=internal --add-service=tftp --permanent
+  - firewall-cmd --zone=internal --add-service=http --permanent
+  - firewall-cmd --zone=internal --add-service=https --permanent
+  - firewall-cmd --reload

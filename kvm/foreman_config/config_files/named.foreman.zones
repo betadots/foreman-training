@@ -1,0 +1,11 @@
+zone "betadots.training" IN {
+        type master;
+        allow-update { key "rndc-key"; };
+        file "foreman_domain";
+};
+
+zone "10.100.10.in-addr.arpa" IN {
+        type master;
+        allow-update { key "rndc-key"; };
+        file "foreman_ip";
+};

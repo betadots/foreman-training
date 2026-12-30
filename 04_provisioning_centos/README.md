@@ -194,25 +194,6 @@ Wenn die PuppetLabs Puppet 7 Repositories genutzt werden sollen::
 
 Submit
 
-## Host erzeugen in VirtualBox
-
-Hinweis: die Images werden initial in eine RAM Disk geladen. Deshalb benötigt die VM mindesten 4096 MB RAM (CentOS 9 Stream, Stand Juli 2026).
-
-    New
-      -> Host
-        -> 4096 MB RAM
-          -> 20 GB HDD
-
-Boot Einstellungen ändern: 1. Festplatte -> 2. Netzwerk
-
-Netzwerk ändern: gleiches vboxnet, wie foreman.betadots.training
-
-MAC Adresse notieren
-
-### ACHTUNG
-
-Nach dem Anlegen der VM in Virtual Box unbedingt den Status des VirtualBox-internen DHCP Servers prüfen! Dieser muss deaktiviert sein. Die in der VirtualBox UI angegebene IP Adresse ist egal.
-
 ## Host in Foreman anlegen
 
     Foreman Login
@@ -231,7 +212,7 @@ Die folgende Einstellung ist nur vorhanden, wenn man in der Hostgruppe Puppet ak
 Interfaces Tab:
 
 - Edit
-  - Mac Adresse eintragen und OK zum speichern
+  - Mac Adresse eintragen und OK zum speichern - Hinweis: die MAC Adresse wird beim anlegen der VM mit angegeben.
 
 ACHTUNG vor Foreman 3.10: MAC Adresse mit Doppelpunkten eintragen!!! aa:bb:cc:dd:ee
 
@@ -250,17 +231,32 @@ Bevor die VM gestartet wird, bitte unbedingt prüfen, ob die Router Konfiguratio
 
     iptables -L -n -t nat
 
-## Host in VirtualBox starten
+## Host starten
 
 Achtung: bitte mit dem Starten der VM etwas warten. (ca 5 min!!!!!!!)
 
 Foreman muss im Hintergrund die Images für den TFTP Server herunterladen!!!
-Das kann mit VirtualBox einige Zeit dauern....
+Das kann einige Zeit dauern....
 
 Wenn man alles richtig gemacht hat, bootet die VM via DHCP und fängt die Installation an.
 Wenn man timeout oder not found Fehler bekommt, hat man nicht lange genug gewartet.
 
 Die Installation kann je nach verwendetem Repository Server einige Zeit dauern.
+
+
+```command
+sudo virt-install \
+  --name foreman-client-alma \
+  --memory 2048 \
+  --vcpus 2 \
+  --os-variant almalinux9 \
+  --disk path=/var/lib/libvirt/images/foreman-client-alma.qcow2,size=20,format=qcow2 \
+  --network network=foreman-lab,model=virtio,mac=52:54:00:10:00:11 \
+  --pxe \
+  --boot network,hd \
+  --graphics vnc,listen=127.0.0.1 \
+  --noautoconsole
+```
 
 Zur Überprüfung der Installation kann man dann von der Foreman Instanz aus via SSH auf den neu erzeugten Host zugreifen:
 

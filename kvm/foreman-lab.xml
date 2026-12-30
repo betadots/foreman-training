@@ -1,0 +1,1 @@
+<network><name>foreman-lab</name><bridge name="virbr-foreman" stp="on" delay="0"/></network>
